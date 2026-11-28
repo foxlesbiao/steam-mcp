@@ -25,12 +25,14 @@
 |---|---|---|---|---|
 | P0 ✅ | `steam_playtime_stats` | 总时长 / Top N / 近两周 / **吃灰榜** / 久未启动 | 现有 owned games | 无，纯重组 |
 | P0 ✅ | `steam_deals` | 愿望单折扣 + 0 元限免 + 阈值过滤 | 逐个 `appdetails` + 30 分钟缓存（见 7.1） | appdetails 不支持批量 |
-| P0 | `steam_local_library` | 是否安装 / 磁盘占用 / 上次更新 / 下载中 | `libraryfolders.vdf` + `appmanifest_*.acf` | 需定位 Steam 路径 |
-| P1 | `steam_market_listings` | 我的在售挂单 + 成交历史 | `/market/mylistings/`、`/market/history` | 页面结构解析 |
+| P0 ✗ | ~~`steam_local_library`~~ | 是否安装 / 磁盘占用 / 上次更新 / 下载中 | `libraryfolders.vdf` + `appmanifest_*.acf` | **决定不做**，理由见 §2 |
+| P1 ✅ | `steam_market_listings` | 我的在售挂单 + 成交历史（`market_history` 一并实现） | `/market/mylistings/?norender=1`、`/market/actions?q=QueryMyHistory` | 见 7.2 / 7.8 |
 | P1 ✅ | `steam_app_extras` | Deck 兼容等级 + 封面/平台/评分（含单条 `steam_deck_compat`） | `ajaxgetdeckappcompatibilityreport`（**已实测**：730 → `resolved_category=2`）+ appdetails | 无 |
 
-`steam_deals` × `steam_local_library` 组合起来是一条完整的 Agent 工作流：
-「哪些在打折 + 我愿望单里哪些 + 我库里哪些装了没玩」，可挂每日定时任务。
+`steam_deals` 单独就能支撑「哪些在打折」这条工作流。
+原本设想的 `steam_deals` × `steam_local_library` 组合（哪些在打折 + 我库里哪些装了没玩）
+因本地客户端层整层不做（§2）而作废——`steam_playtime_stats` 的「吃灰榜」已经覆盖了
+「有库没玩」这一半，只是不知道装没装、占多少盘。
 
 ---
 
