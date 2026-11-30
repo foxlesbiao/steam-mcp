@@ -45,6 +45,9 @@ ALLOWED_HOSTS = {
     # IsThereAnyDeal：历史最低价（SteamDB 无公开 API 且 Cloudflare 403，这是合规替代）
     # 需要免费 key；未配置时工具返回 itad_key_missing，不发请求
     "api.isthereanydeal.com",
+    # Leetify 公开数据接口：CS2 战绩（官方 Steam Web API 没有对局历史，
+    # GetMatchHistory 只属于 Dota2 接口；Leetify 免 key，且收录官匹 + FACEIT）
+    "api-public.cs-prod.leetify.com",
 }
 ALLOWED_SUFFIXES = (".steamcommunity.com",)
 

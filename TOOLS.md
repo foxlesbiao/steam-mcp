@@ -1,7 +1,7 @@
 # 工具总览
 
 > 自动生成，勿手改。重新生成：`python3 scripts/gen_tools_doc.py > TOOLS.md`
-> 当前版本 **v1.4.4**，共 **53** 个工具。
+> 当前版本 **v1.4.5**，共 **55** 个工具。
 >
 > 参数列里带 `?` 的是可选参数。所有工具都返回 JSON 对象，失败时带 `error` 码与 `hint`，
 > 不抛裸异常。写操作与花钱操作在说明开头标了 `[写入]` / `[花钱]`。
@@ -147,6 +147,13 @@
 | 工具 | 参数 | 说明 |
 |---|---|---|
 | `steam_request` | `method`，`url`，`params?`，`data?`，`json_body?`，`confirm?`=False，`raw_html?`=False | 通用已登录请求：对 Steam 官方域名发任意请求，自动带上当前账号 cookie（和 api 的 access_token 不自动加，需自己放进 params）。域名白名单：store/api/login/help.steampowered.com、steamcommunity.com。只允许 https。花钱/改安全设置/接受交易类接口会被拦，必须显式 confirm=true。 |
+
+## 其他
+
+| 工具 | 参数 | 说明 |
+|---|---|---|
+| `steam_cs_profile` | `steamid?` | [只读] CS2 战绩总览（Leetify 公开数据，免 key）。返回总场次、胜率、Premier 分段分、FACEIT 等级、各维度评分（瞄准/站位/道具/残局/开场）与每张图的竞技等级。steamid 可传 Steam64 / vanity / 个人链接，不传则用当前登录账号。只收录官匹与 FACEIT，5E 与完美世界的数据这里没有。 |
+| `steam_cs_matches` | `steamid?`，`limit?`=20 | [只读] CS2 最近比赛列表（Leetify 公开数据，免 key）。每场给时间、地图、胜负、比分、K/D/A、ADR、爆头率、急停成功率、预瞄、反应时间、MVP。limit 1-100，默认 20。只收录官匹与 FACEIT；要 5E 战绩需另走网页抓包或 App 逆向。 |
 
 ## 错误码速查
 

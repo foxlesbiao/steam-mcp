@@ -1,9 +1,9 @@
 # Steam MCP
 
 一个给 AI agent 用的 Steam MCP：登录一次，之后档案、游戏库、愿望单、好友、库存、市场、商店、评测、购物车都能读写，
-另外还有一组「只读分析」工具（游玩时长、折扣雷达、Deck 兼容、库对比、价格快照）和「跨平台比价」（Steam 市场 vs 网易 BUFF、IsThereAnyDeal 历史低价）。
+另外还有一组「只读分析」工具（游玩时长、折扣雷达、Deck 兼容、库对比、价格快照）、「跨平台比价」（Steam 市场 vs 网易 BUFF、IsThereAnyDeal 历史低价）和 CS2 战绩。
 
-- 当前版本：**v1.4.1，53 个工具 + 3 个 prompt + 2 个 resource**
+- 当前版本：**v1.4.5，55 个工具 + 3 个 prompt + 2 个 resource**
 - 平台：Windows / Linux（纯 Python，无 GUI 依赖）
 - 定位：agent 优先——所有工具结构化返回、明确的 `error` 码 + `hint`、批量任务给进度而不是卡死
 - **明确不做**：市场交易（上架/改价/撤单/接报价）、账号安全设置、本地客户端层
@@ -65,6 +65,19 @@ steam_market_compare(hash_name)          两边最低价对比
 steam_playtime_stats    总时长、Top 20、吃灰榜、半年没启动的
 steam_achievement_hunter  「再拿 N 个就全成就」的游戏
 ```
+
+**CS2 战绩**
+
+```
+steam_cs_profile                总场次、胜率、Premier 分、各维度评分
+steam_cs_matches(limit=20)      最近比赛：地图/比分/KDA/ADR/爆头率/急停/预瞄/反应时间
+```
+
+数据来自 Leetify 的公开接口，**免 key**。为什么不走 Valve：Steam Web API 从来没有 CS2 对局历史——`GetMatchHistory` 只存在于 Dota 2 的接口下，官方的 `GetUserStatsForGame` 只给全生涯累计值（总击杀、总胜场、总时长），既没有单场数据也不含 Premier 分段分。
+
+**覆盖范围有硬边界**：Leetify 只收录 **官匹 + FACEIT**。5E 和完美世界的对局它一条都不收，那边没有公开 API，只能走网页抓包或 App 逆向。要 5E 数据请另起链路，别指望这个工具。
+
+另外 `total_matches` 是 Leetify 采到的场次数，不等于你打过的总局数——它只从「有人分享或被采集到」的对局里统计。
 
 
 ## 安装
@@ -155,7 +168,7 @@ Steam 校验写操作（加愿望单、加购物车…）时要求 `sessionid` �
 
 ## 工具清单
 
-> 📖 每个工具的参数、返回与注意事项见 **[TOOLS.md](TOOLS.md)**（自动生成，覆盖全部 53 个工具，含错误码速查表）。
+> 📖 每个工具的参数、返回与注意事项见 **[TOOLS.md](TOOLS.md)**（自动生成，覆盖全部 55 个工具，含错误码速查表）。
 > 重新生成：`python3 scripts/gen_tools_doc.py > TOOLS.md`
 >
 > 另有 3 个 prompt（`wishlist_sale_check` / `purchase_advisor` / `account_health`）和 2 个 resource

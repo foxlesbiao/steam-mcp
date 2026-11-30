@@ -14,11 +14,11 @@ from typing import Any
 
 from mcp.server import MCPServer
 
-from . import api, auth, buff, checkout, config, extras, freelicense, generic, http, insights, secrets
+from . import api, auth, buff, checkout, config, cs_stats, extras, freelicense, generic, http, insights, secrets
 
 mcp = MCPServer(
     name="steam",
-    version="1.4.4",
+    version="1.4.5",
     instructions=(
         "Steam 账号能力的通用 MCP。首次使用先 steam_auth_status；未登录则用 steam_auth_import_cookie"
         "（推荐）或 steam_auth_login。密码登录返回 awaiting_confirmation 时，先 steam_auth_poll 等待手机 App / 邮箱确认"
@@ -427,6 +427,27 @@ def steam_itad_key(key: str = "") -> dict[str, Any]:
 @_safe
 def steam_price_history(appid: int, country: str = "CN") -> dict[str, Any]:
     return insights.price_history(appid, country=country)
+
+
+@mcp.tool(description=(
+    "[只读] CS2 战绩总览（Leetify 公开数据，免 key）。返回总场次、胜率、"
+    "Premier 分段分、FACEIT 等级、各维度评分（瞄准/站位/道具/残局/开场）与每张图的竞技等级。"
+    "steamid 可传 Steam64 / vanity / 个人链接，不传则用当前登录账号。"
+    "只收录官匹与 FACEIT，5E 与完美世界的数据这里没有。"
+))
+@_safe
+def steam_cs_profile(steamid: str = "") -> dict[str, Any]:
+    return cs_stats.profile(steamid or None)
+
+
+@mcp.tool(description=(
+    "[只读] CS2 最近比赛列表（Leetify 公开数据，免 key）。每场给时间、地图、胜负、比分、"
+    "K/D/A、ADR、爆头率、急停成功率、预瞄、反应时间、MVP。limit 1-100，默认 20。"
+    "只收录官匹与 FACEIT；要 5E 战绩需另走网页抓包或 App 逆向。"
+))
+@_safe
+def steam_cs_matches(steamid: str = "", limit: int = 20) -> dict[str, Any]:
+    return cs_stats.matches(steamid or None, limit=limit)
 
 
 @mcp.tool(description=(

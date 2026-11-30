@@ -439,3 +439,51 @@ New-NetFirewallRule -DisplayName "CDP 9222" -Direction Inbound -LocalPort 9222 -
 | `test_market_search_parse.py` | 12 | SSR 页面解析、单双层编码、坏 HTML |
 | `test_logout_keeps_keys.py` | 12 | 登出保留 key、重新登录后仍在 |
 | `test_reviews_endpoint.py` | 22 | 新端点路径、必带参数、字段映射、HTML 回落 |
+
+---
+
+## 10. CS2 战绩（v1.4.5）
+
+### 为什么不能用 Steam 官方
+
+Valve 的 Steam Web API **没有** CS2 对局历史：
+
+| 想要的 | 官方有没有 |
+|---|---|
+| 单场列表 | ✗ `GetMatchHistory` 只存在于 `IDOTA2Match_570`，CS2 从来没拿到等价接口 |
+| 每场 K/D、Rating | ✗ 接口不返回任何局面级数据 |
+| Premier 分段分 | ✗ 完全不暴露 |
+| 别人的战绩 | ✗ 只有本人可见 |
+
+官方唯一能给的是 `ISteamUserStats/GetUserStatsForGame`（appid=730）的全生涯累计值：
+总击杀 / 总死亡 / 总胜场 / 总时长 / 各武器击杀。**没有单场，没有分段分。**
+
+官方唯一的对局入口是 share code（`GetNextMatchSharingCode`），需要先让用户去
+Steam 帮助页生成 game auth code，一次调用只返回一个分享码，拿到还要解析 demo。
+
+### 最终采用：Leetify 公开接口
+
+`https://api-public.cs-prod.leetify.com/v3` —— 免 key，返回结构稳定。
+两个工具：`steam_cs_profile` / `steam_cs_matches`。
+
+**硬边界（写进了工具描述和 README）**：Leetify 只收录**官匹 + FACEIT**。
+5E 和完美世界的对局它一条都不收。这不是我们的实现缺陷，是数据源边界。
+
+### 被排除的方案
+
+| 方案 | 为什么不用 |
+|---|---|
+| 小黑盒 | 绑定的 steamid 正确，但它的 Steam 数据**停止同步**了（实测头像时间戳停在 2022-06），三年前的数据没有分析价值。是它侧的问题，不是我们这边能修的 |
+| 5E 官方 API | 不存在。实测 4 个候选端点全 404，`gh search repos "5eplay api"` 零结果 |
+| 5E App 逆向 | 可行但成本高（v6.8.5 签名 + 接口），留作后续 |
+| demo 解析 | 只能拿单场，不能出列表。已有 CDM + PostgreSQL 链路做深度分析 |
+
+### 字段裁剪的理由
+
+Leetify 原始一场有 40+ 字段，100 场就是几万个数字。全部塞给模型没有意义，
+只保留能支撑「这局打得怎么样」判断的那批：比分/胜负/KDA/ADR/爆头率/
+急停成功率/预瞄/反应时间/MVP。
+
+`_pct()` 统一百分比口径是必要的——Leetify 的 `winrate` 是 0-1，
+`counter_strafing_good_shots_ratio` 是 0-100，混着用会把 85% 显示成 0.85%。
+`tests/test_cs_stats_offline.py` 锁死了这个转换。
