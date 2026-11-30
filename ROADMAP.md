@@ -487,3 +487,128 @@ Leetify 原始一场有 40+ 字段，100 场就是几万个数字。全部塞给
 `_pct()` 统一百分比口径是必要的——Leetify 的 `winrate` 是 0-1，
 `counter_strafing_good_shots_ratio` 是 0-100，混着用会把 85% 显示成 0.85%。
 `tests/test_cs_stats_offline.py` 锁死了这个转换。
+
+---
+
+## 11. 5E 战绩（v1.4.6）—— 纯 HTTP 还原阿里云网关签名
+
+### 目标
+
+Leetify 只覆盖官匹 + FACEIT，5E 平台的局它一条不收。要让 agent 能查 5E 战绩，但不想每次都开浏览器。
+
+### 判断顺序（跳过这步会走弯路）
+
+5E 有两道门，**只有第一道挡网页**：
+
+```
+① 网页 arena.5eplay.com   阿里云 WAF（acw_sc__v2 挑战脚本）
+② API  gate.5eplay.com    阿里云 API 网关签名（x-ca-key + x-ca-signature）
+```
+
+裸 curl 打 API 得到的错误码分得很清楚，按它判断缺什么：
+
+```
+401 Invalid Key           → 缺 x-ca-key 头
+Empty Signature           → 有 key，没算签名
+400 Invalid Content-MD5   → 签名里的 body 摘要算错
+200                       → 通了
+```
+
+**页面有 WAF ≠ API 有 WAF。** 最初以为必须开浏览器，就是因为把这两层混成一层了。
+
+### 找端点的两个坑
+
+**坑一：别猜端点名，也别信「仓库里搜不到就是没有」**
+
+`gh search repos "5eplay api"` 零结果，中文搜索全是 SEO 假站。但接口确实存在——没人开源不等于没有。
+
+**坑二：分清前端路由和 API 路径**
+
+从小黑盒 APK 里扒出来的 `/game/csgo_5e/matches` 拿去 curl 全 404，因为**带前导 `/` 的是前端路由**。反过来找**不带前导 `/`** 的（`game/csgo/5e/...`）才有 200。
+
+5E 自己的路由表在 `index.*.js` 里，`path:` 后面就是：
+
+```
+:id/gamerecord     比赛记录（不是 matchRecord —— 猜错就是 404）
+matchresult/:code  单场详情
+```
+
+**坑三：抓请求要用独立的 pump()**
+
+CDP 里如果在「等自己命令的 id 返回」的循环里顺手收事件，id 一匹配就 return，之后到达的事件全丢——表现是页面明明渲染了、`responses` 却是 0 条。
+
+```
+call(method)   → 发命令等 id
+pump(seconds)  → 只收事件，不关心 id
+```
+
+两件事别混在一个函数里。
+
+### 从压缩 JS 里挖 secret
+
+全文搜字符串没用，变量被压成单字母。**hook 底层函数反查调用栈**：
+
+```js
+const ob = window.btoa;
+window.btoa = function(s){
+  const r = ob(s);
+  window.__sig.push({out: r, stack: (new Error()).stack});
+  return r;
+};
+```
+
+`String.fromCharCode` 同理——CryptoJS 的 HMAC 出口就是 `btoa(String.fromCharCode.apply(...))`，这两个点覆盖几乎所有前端加密。
+
+栈里直接带 `vendors.ce69c780.js:2:20994`，再 `Debugger.getScriptSource` 按偏移定位。
+
+**取 secret 用 debugger 断点，且必须在导航之前设**：
+
+```
+Debugger.enable
+Debugger.setBreakpointByUrl({lineNumber, urlRegex, columnNumber})
+Page.navigate          ← 顺序反了断点 locations 为空，永远不触发
+→ Debugger.paused 的 callFrames[0].scopeChain 里读局部变量
+```
+
+拿到的 secret：`28137ed61f21705e2cddf498e22fae8f`（32 位十六进制，前端硬编码，取一次永久有效）。
+
+### 签名算法
+
+阿里云 API 网关标准：
+
+```
+StringToSign = HTTPMethod \n Accept \n Content-MD5 \n Content-Type \n Date \n Headers \n PathAndParameters
+Signature    = base64(HMAC-SHA256(secret, StringToSign))
+```
+
+- `Headers`：排除 `Accept` / `Content-Type`，按小写排序，`key:value` 用 `\n` 连
+- `PathAndParameters`：path + 排序后的 query
+
+**两个致命细节**：
+
+1. **`Content-MD5` 是 `base64(MD5(body))`，不是 body 的 base64**
+   JS 里写的是 `i().base64(body)`，变量名和函数名都在骗人。按 body 的 base64 发，回 `400 Invalid Content-MD5`。
+
+2. **GET / DELETE 的 `Content-Type` 必须是空串**
+   填 `application/json` 签名就错。
+
+### 端点表
+
+| 用途 | 方法 | 路径 |
+|---|---|---|
+| slug → uuid | POST | `/userauthinterface/http/v1/userinterface/idTransfer` |
+| 生涯 | GET | `/cranenew/http/api/data/player_career` |
+| 赛季 | GET | `/cranenew/http/api/data/v3/player/home` |
+| 最近 5 场 | GET | `/cranenew/http/api/data/player_match` |
+| 历史战绩 | GET | `/cranenew/http/api/data/match/list` |
+| 单场详情 | GET | `/cranenew/http/api/data/match/{id}` |
+| 单场高级 | GET | `/cranenew/http/api/data/vip_plus_match_data/{id}` |
+| 角色评分 | GET | `/cranenew/http/api/data/player/advanced` |
+
+`match/list` 参数：`uuid` / `page` / `limit` / `match_type`（-1=全部）/ `date` / `start_time` / `end_time`。
+
+### 已知限制
+
+- **搜索玩家没做成**：搜索页触发不出 XHR，纯 Python 直连 404。绕法是让用户给 slug（`arena.5eplay.com/data/player/<slug>`），`resolve()` 能换 uuid。
+- **secret 会随前端发版变**：5E 改版就要重新断点取一次。代码里 `5e_http_401` 的 hint 已写明这点。
+- **不走 http.py 的白名单**：`cs_5e.py` 用 `urllib` 直连，因为 `http.py` 的 `ALLOWED_HOSTS` 是 Steam 专用策略。这是刻意的——5E 签名逻辑自成一套，硬塞进 Steam 的请求层只会互相牵制。

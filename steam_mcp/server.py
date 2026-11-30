@@ -14,11 +14,11 @@ from typing import Any
 
 from mcp.server import MCPServer
 
-from . import api, auth, buff, checkout, config, cs_stats, extras, freelicense, generic, http, insights, secrets
+from . import api, auth, buff, checkout, config, cs_5e, cs_stats, extras, freelicense, generic, http, insights, secrets
 
 mcp = MCPServer(
     name="steam",
-    version="1.4.5",
+    version="1.4.6",
     instructions=(
         "Steam 账号能力的通用 MCP。首次使用先 steam_auth_status；未登录则用 steam_auth_import_cookie"
         "（推荐）或 steam_auth_login。密码登录返回 awaiting_confirmation 时，先 steam_auth_poll 等待手机 App / 邮箱确认"
@@ -448,6 +448,36 @@ def steam_cs_profile(steamid: str = "") -> dict[str, Any]:
 @_safe
 def steam_cs_matches(steamid: str = "", limit: int = 20) -> dict[str, Any]:
     return cs_stats.matches(steamid or None, limit=limit)
+
+
+@mcp.tool(description=(
+    "[只读] 5E 对战平台玩家总览（纯 HTTP，免登录免浏览器）。"
+    "传 5E 主页 slug（如 king_ajeupv）或 uuid。返回生涯场次/胜率/ELO/RWS/ADR/时长、"
+    "当前赛季段位与均分、角色定位与五维雷达。5E 的国内平台数据 Leetify 不收录，这个补那一块。"
+))
+@_safe
+def steam_cs5e_profile(player: str) -> dict[str, Any]:
+    return cs_5e.profile(player)
+
+
+@mcp.tool(description=(
+    "[只读] 5E 历史战绩（纯 HTTP，免登录免浏览器）。每场给中文地图名、胜负、比分、"
+    "K/D、RWS、ADR、Rating、ELO 变化、段位、多杀次数（2K/3K/4K/5K）、MVP/SVP。"
+    "days 回看天数（默认 90，0=不限），limit 1-50。"
+))
+@_safe
+def steam_cs5e_history(player: str, limit: int = 20, days: int = 90) -> dict[str, Any]:
+    return cs_5e.history(player, limit=limit, days=days)
+
+
+@mcp.tool(description=(
+    "[只读] 5E 单场详情（纯 HTTP，免登录免浏览器）。给比分、双方各 5 人 UID、"
+    "双方 ELO，以及 **demo 下载直链**（可直接喂给 CS Demo Manager 回放/剪辑）。"
+    "include_plus=true 时额外给每人的 KAST、AWP 击杀、首死次数、伤害。"
+))
+@_safe
+def steam_cs5e_match_detail(match_id: str, include_plus: bool = True) -> dict[str, Any]:
+    return cs_5e.match_detail(match_id, include_plus=include_plus)
 
 
 @mcp.tool(description=(

@@ -3,7 +3,7 @@
 一个给 AI agent 用的 Steam MCP：登录一次，之后档案、游戏库、愿望单、好友、库存、市场、商店、评测、购物车都能读写，
 另外还有一组「只读分析」工具（游玩时长、折扣雷达、Deck 兼容、库对比、价格快照）、「跨平台比价」（Steam 市场 vs 网易 BUFF、IsThereAnyDeal 历史低价）和 CS2 战绩。
 
-- 当前版本：**v1.4.5，55 个工具 + 3 个 prompt + 2 个 resource**
+- 当前版本：**v1.4.6，58 个工具 + 3 个 prompt + 2 个 resource**
 - 平台：Windows / Linux（纯 Python，无 GUI 依赖）
 - 定位：agent 优先——所有工具结构化返回、明确的 `error` 码 + `hint`、批量任务给进度而不是卡死
 - **明确不做**：市场交易（上架/改价/撤单/接报价）、账号安全设置、本地客户端层
@@ -69,15 +69,29 @@ steam_achievement_hunter  「再拿 N 个就全成就」的游戏
 **CS2 战绩**
 
 ```
-steam_cs_profile                总场次、胜率、Premier 分、各维度评分
-steam_cs_matches(limit=20)      最近比赛：地图/比分/KDA/ADR/爆头率/急停/预瞄/反应时间
+steam_cs_profile                官匹/FACEIT 总览：胜率、Premier 分、五维评分
+steam_cs_matches(limit=20)      官匹/FACEIT 最近比赛：KDA/ADR/爆头率/急停/预瞄/反应
+steam_cs5e_profile(player)      5E 玩家总览：生涯/赛季/RWS/ADR/角色定位
+steam_cs5e_history(player)      5E 历史战绩：多杀/MVP/SVP/段位/ELO 变化
+steam_cs5e_match_detail(mid)    5E 单场：双方 UID、demo 下载直链、KAST/AWP
 ```
 
-数据来自 Leetify 的公开接口，**免 key**。为什么不走 Valve：Steam Web API 从来没有 CS2 对局历史——`GetMatchHistory` 只存在于 Dota 2 的接口下，官方的 `GetUserStatsForGame` 只给全生涯累计值（总击杀、总胜场、总时长），既没有单场数据也不含 Premier 分段分。
+`player` 传 5E 主页 slug（URL 里 `/data/player/` 后面那段，如 `king_ajeupv`）或 uuid。
 
-**覆盖范围有硬边界**：Leetify 只收录 **官匹 + FACEIT**。5E 和完美世界的对局它一条都不收，那边没有公开 API，只能走网页抓包或 App 逆向。要 5E 数据请另起链路，别指望这个工具。
+两条数据源互补，覆盖不同平台：
 
-另外 `total_matches` 是 Leetify 采到的场次数，不等于你打过的总局数——它只从「有人分享或被采集到」的对局里统计。
+| 数据源 | 覆盖 | 为什么不走 Steam 官方 |
+|---|---|---|
+| Leetify | 官匹 + FACEIT | Valve 的 Steam Web API 从来没有 CS2 对局历史——`GetMatchHistory` 只存在于 Dota 2 的接口下，`GetUserStatsForGame` 只给全生涯累计值 |
+| 5E（`gate.5eplay.com`） | 5E 平台 | 5E 数据只在自家平台，Leetify 不收录 |
+
+**两条边界**：Leetify 不收 5E / 完美；5E 接口只管 5E。两头都不覆盖对方，别指望一个工具查全部。
+
+5E 那条是**纯 HTTP**：不开浏览器、不需要登录。5E 有道阿里云 WAF（`acw_sc__v2`）挡网页，但只挡页面层；API 网关那道靠 `x-ca-key` + HmacSHA256 签名，算对就能直连。算法还原过程记在 ROADMAP 第 11 节。
+
+`steam_cs5e_match_detail` 返回的 `demo_url` 是 5E 的 demo 直链，可以直接喂给 CS Demo Manager 回放和剪高光。
+
+另外 `total_matches` 是各平台采到的场次数，不等于你打过的总局数。
 
 
 ## 安装
@@ -168,7 +182,7 @@ Steam 校验写操作（加愿望单、加购物车…）时要求 `sessionid` �
 
 ## 工具清单
 
-> 📖 每个工具的参数、返回与注意事项见 **[TOOLS.md](TOOLS.md)**（自动生成，覆盖全部 55 个工具，含错误码速查表）。
+> 📖 每个工具的参数、返回与注意事项见 **[TOOLS.md](TOOLS.md)**（自动生成，覆盖全部 58 个工具，含错误码速查表）。
 > 重新生成：`python3 scripts/gen_tools_doc.py > TOOLS.md`
 >
 > 另有 3 个 prompt（`wishlist_sale_check` / `purchase_advisor` / `account_health`）和 2 个 resource
