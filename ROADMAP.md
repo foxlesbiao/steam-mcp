@@ -609,6 +609,9 @@ Signature    = base64(HMAC-SHA256(secret, StringToSign))
 
 ### 已知限制
 
-- **搜索玩家没做成**：搜索页触发不出 XHR，纯 Python 直连 404。绕法是让用户给 slug（`arena.5eplay.com/data/player/<slug>`），`resolve()` 能换 uuid。
+- **搜索已补（v1.4.7）**：`arena.5eplay.com/api/search/player/{page}/16?keywords=<昵称>`，返回 `domain` 即 slug。
+  两个坑：① 参数名是 `keywords` 不是 `keyword`；② 搜索页 `/home/search` 的输入框只跳转、不发实时请求，
+  真实请求走的是 `arena.5eplay.com/search?keywords=` 这个前端路由。这个接口**不走 gate 网关、不需要签名也不需要登录**，
+  和另外几个接口不是同一套。只认昵称——slug / uuid / 5E 内部 uid 都搜不到。
 - **secret 会随前端发版变**：5E 改版就要重新断点取一次。代码里 `5e_http_401` 的 hint 已写明这点。
 - **不走 http.py 的白名单**：`cs_5e.py` 用 `urllib` 直连，因为 `http.py` 的 `ALLOWED_HOSTS` 是 Steam 专用策略。这是刻意的——5E 签名逻辑自成一套，硬塞进 Steam 的请求层只会互相牵制。

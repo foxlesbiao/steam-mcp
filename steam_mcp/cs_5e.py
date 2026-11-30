@@ -160,6 +160,50 @@ def resolve(source: str) -> dict[str, Any]:
     return {"ok": True, "domain": source, "uuid": uuid}
 
 
+def search(keyword: str, page: int = 1, limit: int = 16) -> dict[str, Any]:
+    """按昵称搜 5E 玩家。
+
+    这个接口在 arena 站内（`/api/search/player/...`），不走 gate 网关签名，
+    也不需要登录——和另外几个接口不是同一套。返回的 domain 就是主页 slug，
+    可以直接传给 profile/history。
+    """
+    url = (f"https://arena.5eplay.com/api/search/player/{max(1, page)}/"
+           f"{max(1, min(limit, 50))}?keywords={urllib.parse.quote(keyword)}")
+    req = urllib.request.Request(url, headers={
+        "User-Agent": UA,
+        "Accept": ACCEPT,
+        "Referer": "https://arena.5eplay.com/",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            raw = r.read().decode("utf-8", "replace")
+    except urllib.error.URLError as e:
+        raise http.SteamError(f"5E 搜索失败: {e.reason}", code="5e_search_network")
+    try:
+        d = json.loads(raw)
+    except Exception:
+        raise http.SteamError(f"5E 搜索返回非 JSON: {raw[:100]}", code="5e_search_bad_response")
+    if not d.get("success"):
+        raise http.SteamError(d.get("message") or "5E 搜索失败", code="5e_search_failed")
+
+    u = (d.get("data") or {}).get("user") or {}
+    players = [{
+        "username": p.get("username"),
+        "domain": p.get("domain"),
+        "avatar": p.get("avatar_url"),
+    } for p in (u.get("list") or [])]
+    return {
+        "ok": True,
+        "keyword": keyword,
+        "total": u.get("total", len(players)),
+        "count": len(players),
+        "players": players,
+        # 只认昵称：slug 和 uid 都搜不到，别让调用方白试
+        "hint": None if players else "只认昵称关键词；slug 和 uid 搜不到",
+        "source": "5eplay",
+    }
+
+
 def profile(source: str) -> dict[str, Any]:
     """生涯 + 赛季 + 角色评分，一次性给全。"""
     uuid = resolve(source)["uuid"]

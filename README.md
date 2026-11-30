@@ -3,7 +3,7 @@
 一个给 AI agent 用的 Steam MCP：登录一次，之后档案、游戏库、愿望单、好友、库存、市场、商店、评测、购物车都能读写，
 另外还有一组「只读分析」工具（游玩时长、折扣雷达、Deck 兼容、库对比、价格快照）、「跨平台比价」（Steam 市场 vs 网易 BUFF、IsThereAnyDeal 历史低价）和 CS2 战绩。
 
-- 当前版本：**v1.4.6，58 个工具 + 3 个 prompt + 2 个 resource**
+- 当前版本：**v1.4.7，59 个工具 + 3 个 prompt + 2 个 resource**
 - 平台：Windows / Linux（纯 Python，无 GUI 依赖）
 - 定位：agent 优先——所有工具结构化返回、明确的 `error` 码 + `hint`、批量任务给进度而不是卡死
 - **明确不做**：市场交易（上架/改价/撤单/接报价）、账号安全设置、本地客户端层
@@ -71,12 +71,16 @@ steam_achievement_hunter  「再拿 N 个就全成就」的游戏
 ```
 steam_cs_profile                官匹/FACEIT 总览：胜率、Premier 分、五维评分
 steam_cs_matches(limit=20)      官匹/FACEIT 最近比赛：KDA/ADR/爆头率/急停/预瞄/反应
+steam_cs5e_search(nickname)     5E 按昵称搜玩家 → 返回 domain（slug）
 steam_cs5e_profile(player)      5E 玩家总览：生涯/赛季/RWS/ADR/角色定位
 steam_cs5e_history(player)      5E 历史战绩：多杀/MVP/SVP/段位/ELO 变化
 steam_cs5e_match_detail(mid)    5E 单场：双方 UID、demo 下载直链、KAST/AWP
 ```
 
 `player` 传 5E 主页 slug（URL 里 `/data/player/` 后面那段，如 `king_ajeupv`）或 uuid。
+不知道 slug 就先用 `steam_cs5e_search` 按昵称搜，拿返回的 `domain`。
+
+**搜索只认昵称**：slug、uuid、5E 内部 uid 都搜不到。而且搜索接口在 `arena.5eplay.com` 站内（`/api/search/player/...`），不走 `gate` 网关签名，也不需要登录——跟另外几个接口不是同一套。
 
 两条数据源互补，覆盖不同平台：
 
@@ -182,7 +186,7 @@ Steam 校验写操作（加愿望单、加购物车…）时要求 `sessionid` �
 
 ## 工具清单
 
-> 📖 每个工具的参数、返回与注意事项见 **[TOOLS.md](TOOLS.md)**（自动生成，覆盖全部 58 个工具，含错误码速查表）。
+> 📖 每个工具的参数、返回与注意事项见 **[TOOLS.md](TOOLS.md)**（自动生成，覆盖全部 59 个工具，含错误码速查表）。
 > 重新生成：`python3 scripts/gen_tools_doc.py > TOOLS.md`
 >
 > 另有 3 个 prompt（`wishlist_sale_check` / `purchase_advisor` / `account_health`）和 2 个 resource

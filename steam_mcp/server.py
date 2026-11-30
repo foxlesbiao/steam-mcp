@@ -18,7 +18,7 @@ from . import api, auth, buff, checkout, config, cs_5e, cs_stats, extras, freeli
 
 mcp = MCPServer(
     name="steam",
-    version="1.4.6",
+    version="1.4.7",
     instructions=(
         "Steam 账号能力的通用 MCP。首次使用先 steam_auth_status；未登录则用 steam_auth_import_cookie"
         "（推荐）或 steam_auth_login。密码登录返回 awaiting_confirmation 时，先 steam_auth_poll 等待手机 App / 邮箱确认"
@@ -448,6 +448,16 @@ def steam_cs_profile(steamid: str = "") -> dict[str, Any]:
 @_safe
 def steam_cs_matches(steamid: str = "", limit: int = 20) -> dict[str, Any]:
     return cs_stats.matches(steamid or None, limit=limit)
+
+
+@mcp.tool(description=(
+    "[只读] 5E 玩家搜索（纯 HTTP，免登录免浏览器）。按 **昵称** 搜，返回 username + domain。"
+    "domain 就是个人主页 slug，可直接传给 steam_cs5e_profile / steam_cs5e_history。"
+    "注意只认昵称——slug、uuid、5E 内部 uid 都搜不到。"
+))
+@_safe
+def steam_cs5e_search(keyword: str) -> dict[str, Any]:
+    return cs_5e.search(keyword)
 
 
 @mcp.tool(description=(
