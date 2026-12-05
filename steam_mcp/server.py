@@ -481,9 +481,9 @@ def steam_cs5e_history(player: str, limit: int = 20, days: int = 90) -> dict[str
 
 
 @mcp.tool(description=(
-    "[只读] 5E 单场详情（纯 HTTP，免登录免浏览器）。给比分、双方各 5 人 UID、"
-    "双方 ELO，以及 **demo 下载直链**（可直接喂给 CS Demo Manager 回放/剪辑）。"
-    "include_plus=true 时额外给每人的 KAST、AWP 击杀、首死次数、伤害。"
+    "[只读] 5E 单场详情（纯 HTTP，免登录免浏览器）。给比分、双方 ELO、**demo 下载直链**，"
+    "以及 teams.group_1/group_2 里双方五人的名字、K/D/A、ADR、RWS、Rating、KAST、爆头率、MVP/SVP。"
+    "include_plus=true 时额外给 advanced 的 KAST、AWP 击杀、首死次数、伤害。"
 ))
 @_safe
 def steam_cs5e_match_detail(match_id: str, include_plus: bool = True) -> dict[str, Any]:

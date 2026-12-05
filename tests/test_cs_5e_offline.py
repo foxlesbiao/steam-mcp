@@ -71,6 +71,24 @@ r = cs_5e.resolve("436fbd01-a7ca-11ea-8109-ec0d9a7185b0")
 check("uuid 原样返回", r["uuid"] == "436fbd01-a7ca-11ea-8109-ec0d9a7185b0")
 check("uuid 路径不发网络", r["domain"] is None)
 
+# --- 7. _team_rows：hs 比例换算、MVP/SVP 归属、按 ADR 排序 ---
+def _pl(uid, name, adr, rt, hs=0.5):
+    return {"fight": {"adr": str(adr), "rws": "10", "rating2": str(rt), "kast": "0.7",
+                      "per_headshot": str(hs), "kill": "10", "death": "10", "assist": "1",
+                      "is_mvp": "1", "is_svp": "1"},
+            "user_info": {"user_data": {"uid": uid, "username": name}}}
+
+
+raw = {"group_1": [_pl(1, "low", 50, 0.8), _pl(2, "high", 120, 1.6)],
+       "group_2": [_pl(3, "lose1", 90, 1.2), _pl(4, "lose2", 40, 0.6)]}
+teams = cs_5e._team_rows(raw, 1)
+check("ADR 降序", [r["name"] for r in teams["group_1"]] == ["high", "low"])
+check("per_headshot 0.5 -> hs_pct 50", teams["group_1"][0]["hs_pct"] == 50.0)
+check("MVP 只给胜方 Rating 最高", [r["mvp"] for r in teams["group_1"]] == [True, False])
+check("败方不产生 MVP", not any(r["mvp"] for r in teams["group_2"]))
+check("SVP 只给败方 Rating 最高", [r["svp"] for r in teams["group_2"]] == [True, False])
+check("胜方不产生 SVP", not any(r["svp"] for r in teams["group_1"]))
+
 print(f"\n{'ALL PASS' if not FAIL else 'FAILURES'}: {len(PASS)} passed, {len(FAIL)} failed")
 for f in FAIL:
     print("  FAILED:", f)

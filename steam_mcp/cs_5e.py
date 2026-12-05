@@ -324,8 +324,42 @@ def history(source: str, limit: int = 20, days: int = 90,
     }
 
 
+def _team_rows(raw: dict[str, Any], winner: int) -> dict[str, list[dict[str, Any]]]:
+    """把比赛的 group_1/group_2 摊平成人名 + 战绩，方便直接看谁在混。"""
+    teams: dict[str, list[dict[str, Any]]] = {}
+    for group in ("group_1", "group_2"):
+        rows = []
+        for p in raw.get(group) or []:
+            fight = p.get("fight") or {}
+            user = (p.get("user_info") or {}).get("user_data") or {}
+            rows.append({
+                "uid": str(user.get("uid") or ""),
+                "name": user.get("username"),
+                "kills": _i(fight.get("kill")),
+                "deaths": _i(fight.get("death")),
+                "assists": _i(fight.get("assist")),
+                "adr": _f(fight.get("adr"), 2),
+                "rws": _f(fight.get("rws"), 2),
+                "rating": _f(fight.get("rating2") or fight.get("rating"), 2),
+                "kast": _f(fight.get("kast"), 3),
+                # per_headshot 是 0-1 的比例，不是百分数
+                "hs_pct": round((_f(fight.get("per_headshot"), 3) or 0) * 100, 1),
+            })
+        teams[group] = sorted(rows, key=lambda r: -(r["adr"] or 0))
+    # is_mvp/is_svp 字段在同一队里会给多人打勾，不可信；按 Rating 自己判
+    for group, is_winner in (("group_1", winner == 1), ("group_2", winner == 2)):
+        rows = teams.get(group) or []
+        if not rows:
+            continue
+        top = max(rows, key=lambda r: r["rating"] or 0)
+        for r in rows:
+            r["mvp"] = is_winner and r is top
+            r["svp"] = (not is_winner) and r is top
+    return teams
+
+
 def match_detail(match_id: str, include_plus: bool = True) -> dict[str, Any]:
-    """单场详情：比分、双方 UID、demo 直链；可选 KAST/AWP/首死/伤害。"""
+    """单场详情：比分、双方 UID、demo 直链、双方五人战绩；可选 KAST/AWP/首死/伤害。"""
     raw = _get(f"{BASE}/data/match/{match_id}") or {}
     main = raw.get("main") or {}
     out: dict[str, Any] = {
@@ -339,6 +373,7 @@ def match_detail(match_id: str, include_plus: bool = True) -> dict[str, Any]:
         "group2_elo": _f(main.get("group2_origin_elo"), 2),
         "group1_uids": [u for u in (main.get("group1_uids") or "").split(",") if u],
         "group2_uids": [u for u in (main.get("group2_uids") or "").split(",") if u],
+        "teams": _team_rows(raw, _i(main.get("match_winner")) or 0),
         "source": "5eplay",
     }
     if include_plus:
